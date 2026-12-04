@@ -67,6 +67,12 @@ def existing_batch(path, batch_id, expected_outputs):
     raise ValueError(f"Output already exists without a valid completed batch: {path}")
 
 
+def p01_batch_id(inventory, parameters):
+    """Return the canonical P01 identity for an ordered input inventory."""
+    fingerprint = json.dumps({"inputs": inventory, "parameters": parameters}, sort_keys=True).encode()
+    return f"{parameters['mode']}-{hashlib.sha256(fingerprint).hexdigest()}"
+
+
 def prepare_batch(input_root, output_root, mode):
     if mode not in ("sample", "full"):
         raise ValueError(f"Unknown mode: {mode}")
@@ -88,8 +94,7 @@ def prepare_batch(input_root, output_root, mode):
             sample_rule_version=1, max_workflows=SAMPLE_WORKFLOWS,
             min_workflow_runs=SAMPLE_MIN_RUNS, max_workflow_runs=SAMPLE_MAX_RUNS,
         )
-    fingerprint = json.dumps({"inputs": inventory, "parameters": parameters}, sort_keys=True).encode()
-    batch_id = f"{mode}-{hashlib.sha256(fingerprint).hexdigest()}"
+    batch_id = p01_batch_id(inventory, parameters)
     target = output_root / batch_id
     expected = {"runs_input.parquet", "attempt_index.parquet"}
     if mode == "sample":
