@@ -103,7 +103,8 @@ def audit(frozen_path, model, p06, p01, packet):
     comp = manifest["comparison"]
     sample_ids = {r["run_id"] for r in frozen["cases"]}
     return {
-        "task": "P07-T03", "status": "completed_ai_evidence_review", "reviewer": frozen["reviewer"],
+        "task": "P07-T03", "status": "completed_ai_evidence_review", "report_author": "刘陈昱",
+        "reviewer": frozen["reviewer"],
         "reviewer_kind": "AI", "human_review_performed": False, "human_blind_acceptance": False,
         "frozen_decisions_sha256": sha256_file(frozen_path), "review_batch": manifest["batch_id"],
         "model_batch": manifest["upstream_batch"], "p06_batch": manifest["p06_batch"],

@@ -110,7 +110,7 @@ T03 另核同批 `workflow_asof`、T01 同源 P02 的 `run_scores` 和 64 个十
 
 **集群复跑输入。** P07 默认核入库的覆盖、画像及回测回执。选用 `--replay-dir` 时，从同轮 P08 的 `coverage.json`、`p03-report.json`、`t03.json` 取成功状态、批次和文件摘要，核分片并把三份回执的 SHA-256 绑定到新模型批次。原课程批次和集群复跑批次分别核验。
 
-**本次 T03 验收口径。** P07 阶段以 `completed_ai_evidence_review` 结项。先保存 24 例的 AI 判断和盲包摘要，再重建盲包核对，按原分组汇总。另对评估段中联合 Top-K 新入榜的 run 全数作揭盲后的描述性核查。历史参照只取同仓、同工作流精确路径、评分早于本例创建且具备两套模型输入的运行。原始日志行数、平台 attempt 数与平台最终结论分别计数。回执列 `reviewer_kind=AI`、`human_review_performed=false`，缺乏可判对照时保留误报率和有效新增异常数为未定。[实现](ghawtrace/p07/evidence_audit.py) · [复核回执](reports/p07/p07_t03_evidence_audit.json)
+**本次 T03 验收口径。** P07 阶段以 `completed_ai_evidence_review` 结项。先保存 24 例的 AI 判断和盲包摘要，再重建盲包核对，按原分组汇总。另对评估段中联合 Top-K 新入榜的 run 全数作揭盲后的描述性核查。历史参照只取同仓、同工作流精确路径、评分早于本例创建且具备两套模型输入的运行。原始日志行数、平台 attempt 数与平台最终结论分别计数。回执用 `report_author` 记录报告作者刘陈昱，用 `reviewer_kind=AI`、`human_review_performed=false` 记录判读方式。缺乏可判对照时保留误报率和有效新增异常数为未定。[实现](ghawtrace/p07/evidence_audit.py) · [复核回执](reports/p07/p07_t03_evidence_audit.json)
 
 **原实名人工盲审协议。** 仅在 `evaluation` 比较 Top-20 交集、Jaccard、进出榜及每组消融。排名提升 = 结构化排名 − 联合排名；默认从提升 ≥10 位和提升 ≤0 位各抽至多 12 个，取两组可得的相同数量，种子 20261202，每例至多 12 个已排序的证据定位。判读者盲于分组、排名和消融，交回异常、正常或证据不足；前两类须引用定位。正式新增案例还须进入联合 Top-K，且移除判读者所引证据对应的信号组后排名回落。逐组公布有定位、有裁决和证据不足的例数。结论限于具备同期证据的评估段抽样。缺 P06 为 `waiting_for_p06`；已配对但抽样无证据定位为 `awaiting_p06_evidence`，无可配对样本为 `no_qualifying_pairs`。若回填时某组全为证据不足，结论为 `null`、状态 `insufficient_evidence`。抽样未覆盖新入榜者或其引用与消融仍未能归因时，也保留未决结果；已观测到有证据支持且消融回落的入榜案例可单独成立。正式课程全量须由实际判读者完成并署名；样本与模拟回填仅产生 `development_only`。[复跑与交接](README.md#p07-review) · [真实等待状态](reports/p07/p07_review_status.json)
 
