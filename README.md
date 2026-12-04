@@ -8,7 +8,7 @@
 
 P00–P06 已在主仓验收。P01 提供共用样本；P02 完成五节点盘点、清洗、分区实验与日志覆盖审计。P03 三台 Worker 双跑 11,396 × 106 画像并独立对账，59 个 UTC 周的四表已发布 HDFS。P04 三台 Worker 将同批工作流分为 6+1 类。P05 运行评分经集群双跑与本机 Spark 4 逐键对账，生命周期检测与回测在开发机全量复现。[P04 聚类与取表](#p04-clustering) · [T01 评分](#p05-run-scores) · [T02/T03 回测](#p05-replay)
 
-P07 在真实课程指纹上完成同样本双模型、分组消融和 24 例盲包。正式共同样本为 15,605 个 run。独立人工判读待回填，集群演示与查询由 `codex/p08` 交付。[正式对照回执](reports/p07/p07_course_paired.json)
+P07 在真实课程指纹上完成同样本双模型、分组消融和 24 例盲包。正式共同样本为 15,605 个 run。P07-T03 已由 Codex 署名完成证据复核，原定真人盲审未执行。24 个盲样均证据不足；另核 14 个新入榜 run 的日志、消融和平台结果。集群演示与查询由 `codex/p08` 交付。[复核方法与结果](#p07-ai-review) · [正式对照回执](reports/p07/p07_course_paired.json)
 
 代码、文档入 Git；课程群或组内共享的原件与批次另存。
 
@@ -399,11 +399,27 @@ python -m ghawtrace.p07.blind_handoff --review-dir "$REVIEW" --evidence-dir "$P0
 
 2026-12-04 课程运行生成了可直接交给判读者的 `P07-独立盲审.zip`，内含案例、46 条脱敏摘录、空白 JSONL 回填表及说明。协调人留存原批次和分组键。正式可比样本与逐 run 排名分别在 `$PAIRED/candidates.parquet`、`$PAIRED/rankings.parquet`；等量盲样覆盖 14 个有定位案例与 10 个无定位案例。[正式对照回执](reports/p07/p07_course_paired.json)
 
-`awaiting_blind_review` 时，协调人只交 `blind/` 和抽中案例的 P06 脱敏证据给判读者，自己保存 `private/key.jsonl` 和带排名的 `manifest.json`。收到正式课程指纹时，`prepare` 先重接 P06、复训双模型和消融，逐行核对三表。若抽中的案例均无证据定位，则保留 `awaiting_p06_evidence`。判读者按案例填写 `verdicts.template.jsonl`，用从 1 起的定位序号引用证据。将 `FILLED` 设为回填文件、`REVIEWER` 设为实际判读者姓名，经本人确认已盲判后运行下列命令。输出按组列出证据支持异常、正常上下文和证据不足的数量，另列新入榜、引用的信号组移除后排名回落的受支持案例。两组任一组均无可裁决案例时列为 `insufficient_evidence`；有入榜变化但抽样未覆盖或归因未决时，新增案例结论可为空。[盲审实现](ghawtrace/p07/review.py) · [独立模拟边界回执](reports/p07/p07_fixture_checks.json)
+**可选的实名人工盲审。** 原盲包的准备状态为 `awaiting_blind_review`。若后续另行收集人工裁决，协调人只交 `blind/` 和抽中案例的 P06 脱敏证据给判读者，自己保存 `private/key.jsonl` 和带排名的 `manifest.json`。收到正式课程指纹时，`prepare` 先重接 P06、复训双模型和消融，逐行核对三表。若抽中的案例均无证据定位，则保留 `awaiting_p06_evidence`。判读者按案例填写 `verdicts.template.jsonl`，用从 1 起的定位序号引用证据。将 `FILLED` 设为回填文件、`REVIEWER` 设为实际判读者姓名，经本人确认已盲判后运行下列命令。输出按组列出证据支持异常、正常上下文和证据不足的数量，另列新入榜、引用的信号组移除后排名回落的受支持案例。两组任一组均无可裁决案例时列为 `insufficient_evidence`；有入榜变化但抽样未覆盖或归因未决时，新增案例结论可为空。[盲审实现](ghawtrace/p07/review.py) · [独立模拟边界回执](reports/p07/p07_fixture_checks.json)
 
 ```sh
 python -m ghawtrace.p07.review finalize --review-dir "$REVIEW" --verdicts "$FILLED" \
   --reviewer "$REVIEWER" --attest-blind-review --output-root "$OUT/verdicts"
+```
+
+<a id="p07-ai-review"></a>
+
+### P07-T03 的 AI 证据复核
+
+刘陈昱委托 Codex 完成判读。输入为原 24 例盲包，逐例判读已先固定在本地提交 `f3d0f4e`。当时已知组级统计和一个盲样外案例。上升组和对照组各有 12 例，分别有 10 例和 4 例有定位。46 行脱敏摘录都只显示内部重试，余下 10 例没有可定位摘录。两个组的 24 例均记录为证据不足。运行异常数与误报数均未确定。[冻结的逐例判断](reports/p07/p07_t03_codex_blind.json)
+
+固定样本没有涵盖新入榜 run。揭盲后另查全部 14 个新入榜 run，逐例核对平台最终结论、同仓同工作流的既往可比记录、原归档定位和按组消融。14 个 run 共产生 597 行重试证据，平台最终记录 9 次失败、5 次成功，每个 run 都只有 1 次平台 attempt。移除内部重试特征后全部排名回落，13 个退出联合 Top-20。该回访揭示重试行为及其对排名的影响，无法据此估计异常检出率。[复核回执与逐例定位](reports/p07/p07_t03_evidence_audit.json)
+
+沿用本节已定义的 `PAIRED`、`P01`、`P06`、`REVIEW` 和 `OUT`。在 P07 分支运行下例，会从原始模型批次重建排名对照和盲包、核验冻结判断与定位、复算新入榜案例，并输出 AI 复核回执。本次未执行实名人工盲审，`review finalize` 仍供实际人工判读后使用。
+
+```sh
+python -m ghawtrace.p07.evidence_audit --frozen reports/p07/p07_t03_codex_blind.json \
+  --model "$PAIRED" --p06 "$P06" --p01 "$P01" --packet "$REVIEW" --output "$OUT/evidence-audit.json"
+cmp "$OUT/evidence-audit.json" reports/p07/p07_t03_evidence_audit.json
 ```
 
 ### 教师脚本双分片抽查（可选）

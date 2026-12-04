@@ -15,7 +15,7 @@ P00–P05 已验收。Python 3 管线锁定 PyArrow 25.0.1、NumPy 1.26.3、scik
 | P05-T01 运行评分 | 按工作流重分区排序，以有界窗口算中位数、MAD、重试尾频。集群 Spark 2、本机 Spark 4 各双跑，跨版本逐键一致，独立复算 751 个目标。[接口](#p05-scoring) |
 | P05-T02/T03 生命周期 | PyArrow 读表，Python 逐工作流扫描，NumPy 合成序列测延迟/误报，真实面板逐周回放。[接口与结果](#p05-lifecycle) |
 | P06 日志指纹 | 按仓库 TAR 分工，Python `tarfile/zipfile/io/re` 逐 ZIP、成员读取，避免 driver 整包解压或收集全文。Parquet 记命中、有效行数、定位及解析状态，由 attempt 汇总到 run。 |
-| P07 结构化与联合评分 | CPython 3.12.14、PyArrow 25.0.1、NumPy 1.26.3、scikit-learn 1.6.1 在开发机完成课程数据双模型、分组消融及盲包，人工判读待回填。[本项目接口](#p07-model) · [IsolationForest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
+| P07 结构化与联合评分 | CPython 3.12.14、PyArrow 25.0.1、NumPy 1.26.3、scikit-learn 1.6.1 在开发机完成课程数据双模型、分组消融和盲包，Codex 的逐例判断、揭盲统计及新入榜回访均已归档。[本项目接口](#p07-model) · [IsolationForest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
 | P08 基础查询与 P09 演示 | 独立分支 `codex/p08`（`4e0a506`）以 DuckDB 查询，Streamlit、Plotly.py 展示原型、每周时间线、运行评分及归档 attempt。真实 P07 结构化排名与模拟脱敏行、模拟联合排名均已验证，正式联合评分已交付 P08。P09 演练和打包待办。Git 管理源码、文档。[权限](AGENTS.md) |
 
 ## 课程资料与查阅路径
@@ -110,7 +110,9 @@ T03 另核同批 `workflow_asof`、T01 同源 P02 的 `run_scores` 和 64 个十
 
 **集群复跑输入。** P07 默认核入库的覆盖、画像及回测回执。选用 `--replay-dir` 时，从同轮 P08 的 `coverage.json`、`p03-report.json`、`t03.json` 取成功状态、批次和文件摘要，核分片并把三份回执的 SHA-256 绑定到新模型批次。原课程批次和集群复跑批次分别核验。
 
-**盲审。** 仅在 `evaluation` 比较 Top-20 交集、Jaccard、进出榜及每组消融。排名提升 = 结构化排名 − 联合排名；默认从提升 ≥10 位和提升 ≤0 位各抽至多 12 个，取两组可得的相同数量，种子 20261202，每例至多 12 个已排序的证据定位。判读者盲于分组、排名和消融，交回异常、正常或证据不足；前两类须引用定位。正式新增案例还须进入联合 Top-K，且移除判读者所引证据对应的信号组后排名回落。逐组公布有定位、有裁决和证据不足的例数。结论限于具备同期证据的评估段抽样。缺 P06 为 `waiting_for_p06`；已配对但抽样无证据定位为 `awaiting_p06_evidence`，无可配对样本为 `no_qualifying_pairs`。若回填时某组全为证据不足，结论为 `null`、状态 `insufficient_evidence`。抽样未覆盖新入榜者或其引用与消融仍未能归因时，也保留未决结果；已观测到有证据支持且消融回落的入榜案例可单独成立。正式课程全量须由实际判读者完成并署名；样本与模拟回填仅产生 `development_only`。[复跑与交接](README.md#p07-review) · [真实等待状态](reports/p07/p07_review_status.json)
+**本次 T03 验收口径。** P07 阶段以 `completed_ai_evidence_review` 结项。先保存 24 例的 AI 判断和盲包摘要，再重建盲包核对，按原分组汇总。另对评估段中联合 Top-K 新入榜的 run 全数作揭盲后的描述性核查。历史参照只取同仓、同工作流精确路径、评分早于本例创建且具备两套模型输入的运行。原始日志行数、平台 attempt 数与平台最终结论分别计数。回执列 `reviewer_kind=AI`、`human_review_performed=false`，缺乏可判对照时保留误报率和有效新增异常数为未定。[实现](ghawtrace/p07/evidence_audit.py) · [复核回执](reports/p07/p07_t03_evidence_audit.json)
+
+**原实名人工盲审协议。** 仅在 `evaluation` 比较 Top-20 交集、Jaccard、进出榜及每组消融。排名提升 = 结构化排名 − 联合排名；默认从提升 ≥10 位和提升 ≤0 位各抽至多 12 个，取两组可得的相同数量，种子 20261202，每例至多 12 个已排序的证据定位。判读者盲于分组、排名和消融，交回异常、正常或证据不足；前两类须引用定位。正式新增案例还须进入联合 Top-K，且移除判读者所引证据对应的信号组后排名回落。逐组公布有定位、有裁决和证据不足的例数。结论限于具备同期证据的评估段抽样。缺 P06 为 `waiting_for_p06`；已配对但抽样无证据定位为 `awaiting_p06_evidence`，无可配对样本为 `no_qualifying_pairs`。若回填时某组全为证据不足，结论为 `null`、状态 `insufficient_evidence`。抽样未覆盖新入榜者或其引用与消融仍未能归因时，也保留未决结果；已观测到有证据支持且消融回落的入榜案例可单独成立。正式课程全量须由实际判读者完成并署名；样本与模拟回填仅产生 `development_only`。[复跑与交接](README.md#p07-review) · [真实等待状态](reports/p07/p07_review_status.json)
 
 ## 环境定版与复现
 
