@@ -456,7 +456,7 @@ python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --con
 | 16963156550 | 已跳过，无评分、无归档，该工作流仍有 1 个区间告警。 |
 | 17621116514 | 单次运行原型，历史支持不足，无告警、无归档。 |
 
-刘陈昱交付上述查询，Codex 受托实跑。黄志成在本人环境核上述预期，另记录一个 DuckDB 案例的批次、SQL、分母、结果与局限，交刘陈昱复现。进阶案例可以解释特征对排名的影响，异常性质由独立盲判评估。可用日志占全体 run 约 0.388%。[课程回执](reports/p08/p08_course_demo.json)
+刘陈昱交付上述查询，Codex 受托实跑。黄志成在本人环境核上述预期，另记录一个 DuckDB 案例的批次、SQL、分母、结果与局限，交刘陈昱复现。P07 已由 Codex 核验内部重试对排名的影响；24 个盲样的摘录均不足以判定真实异常。课堂展示可说明排名变化，真人盲审未执行。可用日志占全体 run 约 0.388%。[课程回执](reports/p08/p08_course_demo.json)
 
 **双批次与页面复验。** `REF` 是使用固定 P03/P05 导出、正式 P06 及 P07 联合批次的查询配置；`DEST/query.json` 使用上述集群续跑产物。下例重哈希两批次六张表，运行查询 CLI 和 Streamlit AppTest，校验错批拒绝及四例实测。代码入口见 [续跑](ghawtrace/p08/replay_advanced.py) 和 [课程检查](tests/check_p08_course_demo.py)。
 
@@ -484,7 +484,7 @@ PAIRED=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["batch_di
   --other "$OTHER" --output "$OUT/checked.json"
 ```
 
-**P08-T03 交叉复核。** 黄志成在自己环境用同轮全量输出核[三例复核单](history.md#p08-personal)，记批次、日期、预期与实测差异，另交 T01 独立复算一例，列 SQL 或命令、分母、结果与局限。刘陈昱按原命令复现，分别记名。
+**P08-T03 交叉复核。** 黄志成在自己环境用同轮全量输出核[四例复核单](#p08-course-demo)（含原三例），记批次、日期、预期与实测差异，另交 T01 独立复算一例，列 SQL 或命令、分母、结果与局限。刘陈昱按原命令复现，分别记名。
 
 ```bash
 python -m ghawtrace.p08.query --config "$P08_RUN/query.json" \
