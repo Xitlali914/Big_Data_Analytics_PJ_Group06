@@ -14,9 +14,9 @@ P00–P05 已验收。Python 3 锁 PyArrow 25.0.1、NumPy 1.26.3、scikit-learn 
 | P04 聚类 | 集群 Python 2.7.5 缺 NumPy；Spark 2.0.0 的 `StandardScalerModel.transform(withMean=True)` 拒绝 `SparseVector`。Py4J 调 JVM MLlib 的 VectorAssembler、StandardScaler.fit、KMeans，用 Spark SQL 标准化。Python 3 核距离、轮廓系数、跨种子/引擎 ARI，以原始单位解释质心、簇规模及代表样本。Spark ClusteringEvaluator 始于 2.3.0。[输入与输出](#p04-clustering) · [Evaluator](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.ml.evaluation.ClusteringEvaluator.html) |
 | P05-T01 运行评分 | 按工作流重分区排序，以有界窗口算中位数、MAD、重试尾频。集群 Spark 2、本机 Spark 4 各双跑，跨版本逐键一致，独立复算 751 个目标。[接口](#p05-scoring) |
 | P05-T02/T03 生命周期 | PyArrow 读表，Python 逐工作流扫描，NumPy 合成序列测延迟/误报，真实面板逐周回放。[接口与结果](#p05-lifecycle) |
-| P06 日志指纹（计划） | 按仓库 TAR 分工，Python `tarfile/zipfile/io/re` 逐 ZIP、成员处理，避免 driver 解整包或收全文。Parquet 记命中、有效行、定位、解析状态，由 attempt 汇总至 run。 |
-| P07 联合评分 | `codex/p07` 的 `0753f0d` 已在 29,833 个 run 上复跑结构化 Isolation Forest，以负 `score_samples` 在评分时间段内排名。双模型用同一 P06 可用行集和切分，比较 Top-K，移除各指纹组重训并追查脱敏行。模拟已验，正式实验待 P06-T03。[接口](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
-| P08 复跑与查询 | SSH/SCP 编排开发机与课程 Spark 2/HDFS，DuckDB 2.0.1 核查 Parquet。Streamlit 1.68.0、Plotly.py 7.2.0 展示画像、周告警、run、attempt。可选 P06/P07 接入脱敏证据与排名，已验真实结构化及模拟配对批次。[基础复跑](README.md#p08-replay) · [证据与排名](README.md#p08-advanced) |
+| P06 日志指纹 | 按仓库 TAR 分工，Python `tarfile/zipfile/io/re` 逐 ZIP、成员处理，避免 driver 解整包或收全文。Parquet 记命中、有效行、定位、解析状态，由 attempt 汇总至 run。 |
+| P07 联合评分 | `codex/p07` 的 `0753f0d` 已在 29,833 个 run 上复跑结构化 Isolation Forest，以负 `score_samples` 在评分时间段内排名。双模型用同一 P06 可用行集和切分，比较 Top-K，移除各指纹组重训并追查脱敏行。正式双模型及四组消融已在 15,605 个共同 run 上验过。[接口](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
+| P08 复跑与查询 | SSH/SCP 编排开发机与课程 Spark 2/HDFS，DuckDB 2.0.1 核查 Parquet。Streamlit 1.68.0、Plotly.py 7.2.0 展示画像、周告警、run、attempt。可选 P06/P07 接入脱敏证据与排名，已验课程正式配对批次与集群独立复跑。[基础复跑](README.md#p08-replay) · [证据与排名](README.md#p08-advanced) |
 | P09 演示与协作（计划） | Git 管理源码、文档，按贡献编制报告和演示。[权限](AGENTS.md) |
 
 ## 课程资料与查阅路径
@@ -103,6 +103,8 @@ T03 另核同批 `workflow_asof`、T01 同源 P02 的 `run_scores` 和 64 个十
 可选配置 `p06`、`p07`。两端共用的 `feature_groups` 需至少一组，组名非空白，每组至少一列。指纹列为以 `fp_` 开头的合法 Python 标识符，不得以 `__missing` 结尾，全部组内外列名忽略大小写后仍唯一。P06 核成功清单、同批 P01/P02、归档索引和 `run_fingerprint.parquet`、`log_evidence.parquet` 摘要，按仓库、run、非空归档 attempt 验证据键，要求成员名有效、行号 ≥1；定位来自 P06 导出。仅显示可选的 `redacted_excerpt`（至多 500 字符），无摘录仍显示成员及行号。解析数、有效行数、命中、观测时间按 run 展示，attempt 只筛证据行。评分后才可见的指纹单列。[证据读取](ghawtrace/p08/log_evidence.py)
 
 P07 的 `structured_only`、`paired` 均用全量上游，P07 取模样本与 P08 的 747-run 样本分母不同。核 P01 投影、P02 批次、P03 截点、P05 分片和 P07 产物，按切分复算排名顺序。联合批次与 P06 同配时另核指纹清单与表摘要。名次升降 = 同批同段的结构化名次 − 联合名次。模拟记 `source_kind=fixture`。排名页用于演示，P07 正式判读者只用独立盲包及脱敏证据。[模型读取](ghawtrace/p08/model_rankings.py) · [联调](reports/p08/p08_t02_advanced_checks.json)
+
+**进阶续跑。** `replay_advanced` 读取已通过的集群复跑配置、覆盖报告、画像回执与 T03 回测回执。P07 先建同批结构化基线，P06 从同轮索引和原始 TAR 生成指纹，再用 P07 重训双模型、读回消融并生成 P08 配置。每步记耗时，成功回执记节点产量、依赖版本、三张日志表和三张模型表的摘要。配置读回核所有来源。固定课程导出与复跑导出的 P02 批次各自独立。[实测](reports/p08/p08_t01_course_advanced.json)
 
 ## 环境定版与复现
 

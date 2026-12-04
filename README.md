@@ -6,9 +6,9 @@
 
 ## 当前可用内容
 
-P00–P05 已验收。P01 交付共用样本，P02 完成五节点盘点、清洗、分区实验及日志覆盖审计。P03 三台 Worker 双跑 11,396 × 106 画像，独立对账后发布覆盖 59 个 UTC 周的 HDFS 四表。P04 三台 Worker 聚类为 6+1 类。P05 评分集群双跑并与本机 Spark 4 逐键对账，生命周期检测和回测在开发机全量复现。[P04 聚类与取表](#p04-clustering) · [T01 评分](#p05-run-scores) · [T02/T03 回测](#p05-replay)
+P00–P06 已在主仓验收。P01 交付共用样本，P02 完成五节点盘点、清洗、分区实验及日志覆盖审计。P03 三台 Worker 双跑 11,396 × 106 画像，独立对账后发布覆盖 59 个 UTC 周的 HDFS 四表。P04 三台 Worker 聚类为 6+1 类。P05 评分集群双跑并与本机 Spark 4 逐键对账，生命周期检测和回测在开发机全量复现。[P04 聚类与取表](#p04-clustering) · [T01 评分](#p05-run-scores) · [T02/T03 回测](#p05-replay)
 
-P08 已从教师原件两次复跑基础链路，可从工作流查至 run 和归档 attempt，读取同批 P07 课程结构化排名。模拟指纹已跑通按 attempt 查脱敏行及比较双模型排名；正式指纹、联合结果待交付。[基础查询](#p08-replay) · [日志与排名](#p08-advanced)
+P08 已在同一课程集群批次串起画像、聚类、周告警、运行评分、真实日志和联合排名。复跑与固定课程批次的 P06/P07 共六张表逐字节一致，正式页面已验。黄志成的独立复核及两人互跑待登记。[正式演示与四例复核](#p08-course-demo)
 
 Git 保存代码、文档，课程群或组内另存原件、批次。
 
@@ -399,7 +399,7 @@ python -m ghawtrace.p08.configure --mode sample --p01 "$BATCH" --p03 "$P03_SAMPL
 python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config .local/p08/sample.json
 ```
 
-**现场示例。** 全量 `29189310525` 由耗时分项主导，得分 0.99808，有 4 个归档 attempt；`16963156550` 已跳过、无分数及归档，工作流有 1 个区间告警；`17621116514` 的工作流仅运行 1 次，区间历史支持不足。前两例在 747-run 样本均无候选区间。基础配置定位至 TAR 内 ZIP，正式脱敏行和指纹待 P06。全量使用当轮 Spark 2 主跑聚类，样本使用本机 scikit-learn 聚类。[样本查询](reports/p08/p08_t02_sample.json) · [全量查询](reports/p08/p08_t02_full.json)
+**现场示例。** 全量 `29189310525` 由耗时分项主导，得分 0.99808，有 4 个归档 attempt；`16963156550` 已跳过、无分数及归档，工作流有 1 个区间告警；`17621116514` 的工作流仅运行 1 次，区间历史支持不足。前两例在 747-run 样本均无候选区间。基础配置定位至 TAR 内 ZIP，正式配置可查到脱敏行。全量使用当轮 Spark 2 主跑聚类，样本使用本机 scikit-learn 聚类。[样本查询](reports/p08/p08_t02_sample.json) · [全量查询](reports/p08/p08_t02_full.json)
 
 P08 定向回归运行 `python -m unittest discover -s tests -p 'test_p08*.py' -v`，包括跨仓库同名路径、重复键、错误原型批次和界面导航。
 
@@ -422,12 +422,46 @@ python -m ghawtrace.p08.configure --from-config "$BASE" --p07 "$STRUCTURED" --ou
 python -m ghawtrace.p08.query --config .local/p08/structured-query.json --run-id 34007523552
 ```
 
-其他开发机设置 `P07_TREE` 为含 P07 实现的检出目录，`BASE`、`STRUCTURED` 指向同批数据。上例在真实评估段排名 948 / 10,624，联合排名为空。正式 P06/P07 到位后，设置同源的 `P06`、`PAIRED`。进入 run 并选「证据 attempt」可查成员、原始行号、标签、脱敏摘录。CLI 用 `--attempt` 选归档，`--evidence-offset` 从 0 起分页。
+其他开发机设置 `P07_TREE` 为含 P07 实现的检出目录，`BASE`、`STRUCTURED` 指向同批数据。上例在真实评估段排名 948 / 10,624，联合排名为空。使用正式 P06/P07 时，设置同源的 `P06`、`PAIRED`。进入 run 并选「证据 attempt」可查成员、原始行号、标签、脱敏摘录。CLI 用 `--attempt` 选归档，`--evidence-offset` 从 0 起分页。
 
 ```bash
 python -m ghawtrace.p08.configure --from-config "$BASE" --p06 "$P06" --p07 "$PAIRED" --output .local/p08/paired-query.json
 python -m ghawtrace.p08.query --config .local/p08/paired-query.json --run-id 34007523552 --attempt 3 --evidence-limit 25
 python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config .local/p08/paired-query.json
+```
+
+<a id="p08-course-demo"></a>
+
+### P08 正式课程演示与两人复核
+
+2026-12-04，首轮课程集群的 P01–P05 导出已续跑 P06、P07。配置同时加载三台 Worker 的 MLlib 聚类、同轮周告警与评分、实际日志和正式联合模型。以项目主工作树为当前目录，本机可以直接启动已验配置。
+
+```bash
+.local/p08-env/bin/python -m streamlit run .local/worktrees/p08/ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config .local/p08/course-final/query.json
+```
+
+其他环境在 `codex/p08` 工作树激活 README 的 P08 依赖。将 `BASE_RUN` 设为已有 `query.json`、`checked.json`、`replay.json` 的全量课程集群复跑目录，`RAW` 为教师原件解包根目录，`DEST` 为一个新目录。独立分支开发时将 `P06_CODE`、`P07_CODE` 指向含正式入口的代码检出目录；已集成的检出可同时指向仓库根。
+
+```bash
+python -m ghawtrace.p08.replay_advanced --base-config "$BASE_RUN/query.json" --input-root "$RAW" --output "$DEST" --p06-code "$P06_CODE" --p07-code "$P07_CODE"
+python -m ghawtrace.p08.query --config "$DEST/query.json" --run-id 33615349231 --attempt 1 --evidence-limit 1
+python -m ghawtrace.p08.query --config "$DEST/query.json" --run-id 29189310525 --run-id 16963156550 --run-id 17621116514
+python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config "$DEST/query.json"
+```
+
+| run ID | 同批演示预期 |
+|---|---|
+| 33615349231 | 评估段 5,622 个 run，结构化第 797、联合第 5。attempt 1 的 149 行证据中，首条在 `4_agent.txt` 第 1748 行；工作流无区间告警。 |
+| 29189310525 | 4 个归档 attempt，耗时主导评分约 0.99808。有效日志未命中指纹；训练段排名 42 → 38。 |
+| 16963156550 | 已跳过，无评分、无归档，该工作流仍有 1 个区间告警。 |
+| 17621116514 | 单次运行原型，历史支持不足，无告警、无归档。 |
+
+刘陈昱交付上述查询，Codex 受托实跑。黄志成在本人环境核上述预期，另记录一个 DuckDB 案例的批次、SQL、分母、结果与局限，交刘陈昱复现。进阶案例可以解释特征对排名的影响，异常性质由独立盲判评估。可用日志占全体 run 约 0.388%。[课程回执](reports/p08/p08_course_demo.json)
+
+**双批次与页面复验。** `REF` 是使用固定 P03/P05 导出、正式 P06 及 P07 联合批次的查询配置；`DEST/query.json` 使用上述集群续跑产物。下例重哈希两批次六张表，运行查询 CLI 和 Streamlit AppTest，校验错批拒绝及四例实测。代码入口见 [续跑](ghawtrace/p08/replay_advanced.py) 和 [课程检查](tests/check_p08_course_demo.py)。
+
+```bash
+python -m tests.check_p08_course_demo --reference "$REF" --replay "$DEST/query.json" --output "$DEST/demo-check.json"
 ```
 
 **复现模拟联调。** 本机配置在 `.local/p08/advanced-checks/verified/{paired,structured}.json`。在 P08 工作树激活环境并沿用上述变量。`OTHER` 应指向另一轮成功的全量基础配置（不同 P02 批次），用于实测错批拒绝。用课程候选、归档索引及模拟指纹与文本测试。页面标「模拟指纹联调」，示例 run 在模拟评估段 13 条中结构化第 1、联合第 2。[七种日志状态与排名回执](reports/p08/p08_t02_advanced_checks.json)
