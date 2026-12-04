@@ -6,11 +6,11 @@
 
 ## 当前可用内容
 
-P00–P05 已验收。P01 交付共用样本，P02 完成五节点盘点、清洗、分区实验及日志覆盖审计。P03 三台 Worker 双跑 11,396 × 106 画像，独立对账后发布覆盖 59 个 UTC 周的 HDFS 四表。P04 三台 Worker 聚类为 6+1 类。P05 评分集群双跑并与本机 Spark 4 逐键对账，生命周期检测和回测在开发机全量复现。[P04 聚类与取表](#p04-clustering) · [T01 评分](#p05-run-scores) · [T02/T03 回测](#p05-replay)
+P00–P06 已验收。P01 提供共用样本，P02 核五节点、清洗、分区及日志覆盖。P03 三台 Worker 双跑 11,396 × 106 画像，四表独立对账后发布 HDFS，覆盖 59 个 UTC 周。P04 三台 Worker 聚为 6+1 类。P05 集群评分双跑并与本机 Spark 4 逐键对账，生命周期检测与回放已在开发机全量复现。[P04 聚类](#p04-clustering) · [运行评分](#p05-run-scores) · [生命周期回测](#p05-replay)
 
-P06 已从课程原件生成并验收全量指纹和脱敏证据。P07 已复跑课程结构化基线，正式联合评分和盲审待用同批指纹复跑。[P06 全量指纹](#p06-full) · [P07 复跑与盲审](#p07-review)
+P06 全量批次含 30,393 个归档 run、49,476 行脱敏证据。P07 已验课程结构化基线。刘陈昱可用该批次复跑正式联合评分并交独立盲审。[P06 全量](#p06-full) · [P07 复跑与盲审](#p07-review)
 
-P08 已从教师原件两次复跑基础链路，可从工作流查至 run 和归档 attempt，读取同批 P07 课程结构化排名。模拟指纹已跑通按 attempt 查脱敏行及比较双模型排名。正式指纹需用同批基础配置接入，联合结果待复跑。[基础查询](#p08-replay) · [日志与排名](#p08-advanced)
+P08 已从教师原件双跑基础链路，能从工作流查至 run、归档 attempt 和同批结构化排名。PR #7 已用真实 P06 查证据。双模型排名已有模拟联调，正式排名与两人复核待办。[基础查询](#p08-replay) · [日志与排名](#p08-advanced)
 
 Git 保存代码、文档，课程群或组内另存原件、批次。
 
@@ -24,7 +24,7 @@ Git 保存代码、文档，课程群或组内另存原件、批次。
 
 ## 开发者第一次运行
 
-可取共享批次，或用 Python 3.12（实测 3.12.14）和 `unar` 自建。已解包时直接设置 `P01_INPUT` 为 `runs/*.parquet`、`logs/*.tar` 的共同父目录。
+可取共享批次，或用 Python 3.12（实测 3.12.14）和 `unar` 自建。已解包则将 `P01_INPUT` 设为 `runs/*.parquet` 与 `logs/*.tar` 的共同父目录。macOS 测试直接调用解析器时需物理临时路径，先执行 `export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"`。
 
 ```sh
 python3.12 -m venv .venv
@@ -360,7 +360,7 @@ T03 批次 `d6fe459c…`，12 周内报警 1,095 沉寂、339 突发、127 恢�
 <a id="p06-parse"></a>
 ### P06-T01 执行日志解析
 
-用 P01 成功批次的 `attempt_index.parquet` 和对应的输入根目录（下含 `logs/*.tar`）。从仓库根目录运行：
+在仓库根目录使用 P01 成功批次及其解包根目录（含 `logs/*.tar`）。
 
 ```sh
 python -m ghawtrace.p06.parse_logs \
@@ -370,12 +370,12 @@ python -m ghawtrace.p06.parse_logs \
 python -m unittest discover -s tests -p test_p06.py -v
 ```
 
-`attempt_parse.parquet` 每个输入 attempt 一行，记录解析状态、采用的成员、有效行数及错误类别。T01–T03 的入口都支持通过 `--max-line-bytes`、`--max-attempt-bytes` 和 `--max-members` 调整解压读取预算。课程样本 294 条中成功解析 115 条，无目标日志 179 条，失败 0 条。解析器在内存中提供原始成员名、行号和文本，状态表只保留定位及计数。[解析口径](technology_stack.md#p06-parser)
+`attempt_parse.parquet` 每个 attempt 一行，保留解析状态、成员、有效行数和错误类别。在内存解析原文并提供成员名、原行号，状态表只存定位与计数等元数据。T01–T03 均支持 `--max-line-bytes`、`--max-attempt-bytes`、`--max-members`。样本 294 条，115 成功、179 无目标、0 失败。[解析口径](technology_stack.md#p06-parser)
 
 <a id="p06-fingerprint"></a>
 ### P06-T02 样本日志指纹与脱敏证据
 
-沿用 T01 的 `$BATCH` 和 `$P01_INPUT`。输出目录应为新目录，复跑改用另一个目录。
+沿用 T01 输入，每次导出指定新目录。
 
 ```sh
 python -m ghawtrace.p06.fingerprint \
@@ -385,23 +385,21 @@ python -m ghawtrace.p06.fingerprint \
 python -m unittest discover -s tests -p test_p06.py -v
 ```
 
-`attempt_fingerprint.parquet` 每个 attempt 一行，`log_evidence.parquet` 每个命中行一行，`manifest.json` 记录输入索引、规则版本和产物摘要。课程样本 294 条 attempt 中，115 条可解析，64 条命中至少一个信号，证据共 694 行。T03 再按 run 归并并生成 P07 正式交接批次。[口径与限制](technology_stack.md#p06-fingerprint-contract)
+`attempt_fingerprint.parquet` 逐 attempt 记指纹，`log_evidence.parquet` 逐命中行记证据，manifest 记索引、规则版本和产物摘要。样本 115 个已解析 attempt 中，64 个有信号，共 694 行证据。T03 负责按 run 归并。[规则与限制](technology_stack.md#p06-fingerprint-contract)
 
 <a id="p06-full"></a>
 ### P06-T03 课程全量日志指纹
 
-使用与 P02-T04 覆盖报告及 P07 结构化基线一致的 P01 全量批次。`$P01_INPUT` 是解包目录，`$P01_FULL` 是以 `--mode full` 生成的 P01 批次目录。
+使用 P02-T04 覆盖报告和 P07 结构化基线对应的 P01 全量批次。沿用解包根目录 `P01_INPUT`，下例从入库回执取 P01 `--mode full` 批次号。
 
 ```sh
-python -m ghawtrace.p06.full_pipeline \
-  --batch "$P01_FULL" \
-  --input-root "$P01_INPUT" \
-  --output-root .local/p06/full \
-  --workers 4
+P01_FULL=${P01_FULL:-.local/p01/$(python -c 'import json; print(json.load(open("reports/p06/p06_t03_acceptance.json"))["p01_batch"])')}
+P06=$(python -m ghawtrace.p06.full_pipeline --batch "$P01_FULL" --input-root "$P01_INPUT" \
+  --output-root .local/p06/full --workers 4 | python -c 'import json,sys; print(json.load(sys.stdin)["batch_dir"])')
 python -m unittest discover -s tests -p 'test_p06*.py' -v
 ```
 
-命令返回 P06 成功批次目录 `batch_dir`，供 P07 的 `--fingerprints` 使用。批次含逐 attempt 状态与指纹、逐 run 指纹、带原始行号的脱敏证据及 `manifest.json`。原包、日志全文与批次数据保存在实验目录或组内存储。[全量验收](reports/p06/p06_t03_acceptance.json) · [汇总与可见时间](technology_stack.md#p06-full-contract)
+成功目录 `P06` 可直接传给 P07 的 `--fingerprints`。其中含逐 attempt 状态与指纹、逐 run 指纹、带行号的脱敏证据及 manifest。原包、全文及批次留在实验目录或组内存储。[全量验收](reports/p06/p06_t03_acceptance.json) · [归并与可见时间](technology_stack.md#p06-full-contract)
 
 <a id="p07-review"></a>
 ### P07 归档候选、评分与盲审
@@ -430,9 +428,9 @@ run_baseline sample && run_baseline full &&
 | `sample`（`run_id % 10 == 0`） | 3,127 | 754 | 1,197 | 1,136 | 3,087 |
 | `full`（全部归档） | 30,393 | 7,419 | 11,790 | 10,624 | 29,833 |
 
-每行按评分时间划段，只有训练段参与拟合。全量 4,112,526 个 run 中，30,427 个非空 attempt ZIP 对应 30,393 个 run；另有 4,082,133 个 run 无归档。归档候选中 87 个缺历史截点、473 个 P05 历史不足。`candidates.parquet` 留下排除原因，`rankings.parquet` 的联合分数和排名为空。样本和全量的盲审均返回 `waiting_for_p06`。[真实回执](reports/p07/p07_review_status.json)
+按评分时间切分，仅训练段拟合。4,112,526 个 run 中，4,082,133 个无归档；30,427 个非空 ZIP 对应其余 30,393 个 run，其中 87 个缺历史截点、473 个缺 P05 历史。候选表保留排除原因。仅结构化基线的联合排名列为空，样本、全量盲审回执均为 `waiting_for_p06`。[结构化基线回执](reports/p07/p07_review_status.json)
 
-张锦稷交付固定的 P06 全量指纹与脱敏证据后，将 `P06` 设为同时含 `manifest.json`、`run_fingerprint.parquet`、`log_evidence.parquet` 的目录。用同一行集重拟合两套模型并制作盲审包。[P06 交接字段与消融口径](technology_stack.md#p07-model)
+沿用 [T03](#p06-full) 返回的 `P06`，或指定组内同批目录（含 `manifest.json`、`run_fingerprint.parquet`、`log_evidence.parquet`）。在共同样本重训两套模型并制作盲审包。[指纹与消融口径](technology_stack.md#p07-model)
 
 ```sh
 python -m ghawtrace.p07.pipeline --mode full --p01 "$P01" --p03 "$P03" --p05 "$P05" \
@@ -444,7 +442,7 @@ python -m ghawtrace.p07.review prepare --batch-dir "$PAIRED" --evidence-dir "$P0
 REVIEW=$(batch_path "$OUT/packet.json")
 ```
 
-`awaiting_blind_review` 时，协调人只交 `blind/` 和抽中案例的 P06 脱敏证据给判读者，自己保存 `private/key.jsonl` 和带排名的 `manifest.json`。课程全量联合批次的 `prepare` 会重接 P06、复训双模型和消融，并逐行核对三表。若抽中的案例均无证据定位，则保留 `awaiting_p06_evidence`。判读者按案例填写 `verdicts.template.jsonl`，用从 1 起的定位序号引用证据。将 `FILLED` 设为回填文件、`REVIEWER` 设为实际判读者姓名，经本人确认已盲判后运行下列命令。输出按组列出证据支持异常、正常上下文和证据不足的数量，另列新入榜、引用的信号组移除后排名回落的受支持案例。课程全量若有一组没有可裁决案例，结果为 `insufficient_evidence`；有入榜变化但抽样未覆盖或归因未决时，新增案例结论可为空。[盲审实现](ghawtrace/p07/review.py) · [独立模拟边界回执](reports/p07/p07_fixture_checks.json)
+课程全量联合批次的 `prepare` 重接 P06、重训双模型与消融，逐行核三表。抽样均无证据定位时返回 `awaiting_p06_evidence`。若为 `awaiting_blind_review`，协调人留存 `private/key.jsonl` 和带排名的 `manifest.json`，仅交 `blind/` 及抽中案例的脱敏证据。判读者填写 `verdicts.template.jsonl`，按从 1 起的定位序号引用证据。将 `FILLED`、`REVIEWER` 设为回填文件和实际姓名，经本人确认盲判后运行下例。结果按组列证据支持异常、正常上下文、证据不足数，另列新入榜且移除所引信号组后排名回落的受支持案例。任一组无可裁决例为 `insufficient_evidence`。抽样未覆盖入榜变化或归因未决时，新增案例结论可为空。[盲审实现](ghawtrace/p07/review.py) · [模拟边界](reports/p07/p07_fixture_checks.json)
 
 ```sh
 python -m ghawtrace.p07.review finalize --review-dir "$REVIEW" --verdicts "$FILLED" \
@@ -520,7 +518,7 @@ python -m ghawtrace.p08.configure --from-config "$BASE" --p07 "$STRUCTURED" --ou
 python -m ghawtrace.p08.query --config .local/p08/structured-query.json --run-id 34007523552
 ```
 
-默认在当前仓库运行 P07，并兼取本机旧工作树存放的模型。可设置 `P07_TREE` 指向其他含 P07 源码的检出目录，或将 `STRUCTURED` 指向上述 `run_baseline full` 返回的实际批次。正式结构化批次 `p07-1c10316016c73b9e50eb11162eae172b5dc469dc9ff9e0c0bbd052a321d2245f` 中，上例排名 948 / 10,624，联合排名为空。正式 P06/P07 到位后，设置同源的 `P06`、`PAIRED`。进入 run 并选「证据 attempt」可查成员、原始行号、标签、脱敏摘录。CLI 用 `--attempt` 选归档，`--evidence-offset` 从 0 起分页。
+P07 默认用当前仓库，兼容旧工作树的模型。若另有源码检出，设 `P07_TREE`。已有全量基线，设 `STRUCTURED` 为 `run_baseline full` 的批次。课程批次 `p07-1c10316016c73b9e50eb11162eae172b5dc469dc9ff9e0c0bbd052a321d2245f` 中，上例排名 948 / 10,624，联合排名为空。在 P07 联合排名交付前，也可只加 `--p06 "$P06"` 生成查询配置，用 `--run-id 33147073690 --attempt 1` 查到 3 行证据。下例再接入同源联合批次 `PAIRED`。「证据 attempt」显示成员、原始行号、标签与脱敏摘录。CLI 用 `--attempt` 筛选、`--evidence-offset` 从 0 分页。
 
 ```bash
 python -m ghawtrace.p08.configure --from-config "$BASE" --p06 "$P06" --p07 "$PAIRED" --output .local/p08/paired-query.json
