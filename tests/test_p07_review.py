@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import json
+from zipfile import ZipFile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -7,7 +9,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ghawtrace.feature_pipeline import sha256_file, write_json
-from ghawtrace.p07 import review
+from ghawtrace.p07 import blind_handoff, review
 from ghawtrace.p07.cohort import digest as model_digest
 from ghawtrace.p07.model import STRUCTURED, rank_candidates
 from ghawtrace.p07.pipeline import ABLATION_SCHEMA
@@ -64,7 +66,7 @@ def fixture(folder, paired=True, mode="sample", source_kind="fixture", gain=True
         ablated = [{"run_id": run, "repo_id": 12, "split": "evaluation", "feature_group": "provider",
                     "ablated_rank": i, "ablated_score": 1.0 / i} for i, run in enumerate(ids, 1)]
         lines = [{"run_id": run, "repo_id": 12, "attempt": 1, "member": "job/step.txt", "line_no": i,
-                  "labels": [label], "private_raw_column": "NEVER_COPY_RAW_TEXT"}
+                  "labels": [label], "redacted_excerpt": "safe excerpt", "private_raw_column": "NEVER_COPY_RAW_TEXT"}
                  for run in ids for i in (1, 2)]
         line_schema = pa.Table.from_pylist(lines).schema
         lines = [r for r in lines if evidence and r["run_id"] not in missing_runs]
@@ -101,6 +103,26 @@ class BlindReview(unittest.TestCase):
     def prepare_fixture(self, **kwargs):
         batch, p06 = fixture(self.folder, **kwargs)
         return review.prepare(batch, self.output, p06, top_k=2, min_rise=2, sample_size=2, max_locators=1)
+
+    def test_shareable_packet_only_exports_blind_fields_and_redacted_excerpts(self):
+        packet = self.prepare_fixture(missing_runs=(10,))
+        target = self.folder / "reviewer.zip"
+        result = blind_handoff.export(packet, self.folder / "p06", target)
+        self.assertEqual(result, blind_handoff.export(packet, self.folder / "p06", target))
+        with ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()),
+                             {"cases.jsonl", "verdicts.template.jsonl", "evidence.jsonl", "判读说明.txt"})
+            for row in archive.read("evidence.jsonl").splitlines():
+                case = json.loads(row)
+                self.assertEqual(set(case), {"case_id", "run_id", "excerpts"})
+                for item in case["excerpts"]:
+                    self.assertEqual(set(item), {"locator_number", "attempt", "member", "line_no", "redacted_excerpt"})
+                    self.assertEqual(item["redacted_excerpt"], "safe excerpt")
+        before = target.read_bytes()
+        (packet / "blind/verdicts.template.jsonl").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "Blind input changed"):
+            blind_handoff.export(packet, self.folder / "p06", target)
+        self.assertEqual(before, target.read_bytes())
 
     def fill(self, packet, label="insufficient_evidence"):
         returned = self.folder / "returned.jsonl"

@@ -14,9 +14,9 @@ P00–P05 已验收。Python 3 管线锁定 PyArrow 25.0.1、NumPy 1.26.3、scik
 | P04 聚类 | 集群 Python 2.7.5 缺 NumPy，Spark 2.0.0 的 `StandardScalerModel.transform(withMean=True)` 拒绝 `SparseVector`。经 Py4J 调 JVM MLlib 的 VectorAssembler、StandardScaler.fit 和 KMeans，Spark SQL 算标准化列。Python 3 复核距离、轮廓系数、跨种子及跨引擎 ARI，以原始单位解释质心、簇规模和代表样本。Spark ClusteringEvaluator 始于 2.3.0。[输入与输出](#p04-clustering) · [Evaluator](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.ml.evaluation.ClusteringEvaluator.html) |
 | P05-T01 运行评分 | 按工作流重分区排序，以有界窗口算中位数、MAD、重试尾频。集群 Spark 2、本机 Spark 4 各双跑，跨版本逐键一致，独立复算 751 个目标。[接口](#p05-scoring) |
 | P05-T02/T03 生命周期 | PyArrow 读表，Python 逐工作流扫描，NumPy 合成序列测延迟/误报，真实面板逐周回放。[接口与结果](#p05-lifecycle) |
-| P06 日志指纹（计划） | 按仓库 TAR 分工，Python `tarfile/zipfile/io/re` 逐 ZIP、成员读取，避免 driver 整包解压或收集全文。Parquet 记命中、有效行数、定位及解析状态，由 attempt 汇总到 run。 |
-| P07 结构化与联合评分 | CPython 3.12.14、PyArrow 25.0.1、NumPy 1.26.3、scikit-learn 1.6.1 在开发机完成课程数据结构化基线；模拟指纹跑通同批双模型及消融。课程联合结论待 P06 与人工判读。[本项目接口](#p07-model) · [IsolationForest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
-| P08 基础查询与 P09 演示 | 独立分支 `codex/p08`（`4e0a506`）以 DuckDB 查询，Streamlit、Plotly.py 展示原型、每周时间线、运行评分及归档 attempt。真实 P07 结构化排名与模拟脱敏行、模拟联合排名均已验证，正式联合结果等待同批 P06。P09 演练和打包待办。Git 管理源码、文档。[权限](AGENTS.md) |
+| P06 日志指纹 | 按仓库 TAR 分工，Python `tarfile/zipfile/io/re` 逐 ZIP、成员读取，避免 driver 整包解压或收集全文。Parquet 记命中、有效行数、定位及解析状态，由 attempt 汇总到 run。 |
+| P07 结构化与联合评分 | CPython 3.12.14、PyArrow 25.0.1、NumPy 1.26.3、scikit-learn 1.6.1 在开发机完成课程数据双模型、分组消融及盲包，人工判读待回填。[本项目接口](#p07-model) · [IsolationForest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html) |
+| P08 基础查询与 P09 演示 | 独立分支 `codex/p08`（`4e0a506`）以 DuckDB 查询，Streamlit、Plotly.py 展示原型、每周时间线、运行评分及归档 attempt。真实 P07 结构化排名与模拟脱敏行、模拟联合排名均已验证，正式联合评分已交付 P08。P09 演练和打包待办。Git 管理源码、文档。[权限](AGENTS.md) |
 
 ## 课程资料与查阅路径
 
@@ -30,7 +30,7 @@ P00–P05 已验收。Python 3 管线锁定 PyArrow 25.0.1、NumPy 1.26.3、scik
 | P04 画像聚类 | `week3.2.Kmeans.pptx` 3–8，`week4.1.机器学习.pptx` 51–57，`week4.2.聚类.pptx` 4–10 | 分配到最近中心后重算质心。量纲、初始中心、离群点和非凸簇影响解释。对 10 维特征作 log1p/标准化，用多起点（5 次）、K=4–8 × 三种子及代表/边界样本核验 K=6。[实现](ghawtrace/p04/spark_cluster.py) · [K 选型](reports/p04/p04_k_selection.json) · [MLlib](https://spark.apache.org/docs/latest/ml-clustering.html) |
 | P05-T01 历史窗口 | `week5.1_stream.pptx` 16、18–21 | Spark 批作业按工作流及最终更新时间使用 64-run 计数窗口，同刻完成共用此前窗口。[中位数与 MAD](ghawtrace/p05/score_runs.py) |
 | P06/P07 文本备选 | `week3.1.tfidf.pptx` 2–7 | 区分单篇词频、全语料文档频率。若规则遗漏重复模式，试以日志模板作词、run 作文档，仅在训练集拟合 TF-IDF，保留规则证据定位。[MLlib](https://spark.apache.org/docs/latest/ml-features.html#tf-idf) |
-| P05-T01/P08 查询 | `week7.1.交互式查询.pptx` 2–6、9–10，`week7.2.Dremel.pptx` 23、25、27 | P05 投影 Worker、状态、原因，逐批求和对账 Spark 清单。P08 基础页面按工作流或 run 查询，可看周序列并按键定位归档 attempt。已用模拟证据核过按 attempt 定位脱敏行，正式日志待 P06。[验收](ghawtrace/p05/verify_scores.py) |
+| P05-T01/P08 查询 | `week7.1.交互式查询.pptx` 2–6、9–10，`week7.2.Dremel.pptx` 23、25、27 | P05 投影 Worker、状态、原因，逐批求和对账 Spark 清单。P08 基础页面按工作流或 run 查询，可看周序列并按键定位归档 attempt。已用模拟证据核过按 attempt 定位脱敏行，正式日志批次已交付。[验收](ghawtrace/p05/verify_scores.py) |
 
 ## 表的粒度与分析口径
 
@@ -107,6 +107,8 @@ T03 另核同批 `workflow_asof`、T01 同源 P02 的 `run_scores` 和 64 个十
 | `rankings.parquet` | 每个合格 run 一行，含 `run_id/repo_id/workflow_path/score_at_utc/split` 与 `structured_score/structured_rank/joint_score/joint_rank`。仅结构化实验的两列 `joint_*` 为空。 |
 | `ablations.parquet` | 联合实验每个评估 run × 特征组一行，含 `run_id/repo_id/split/feature_group/ablated_score/ablated_rank`；仅结构化实验为 0 行。 |
 | `manifest.json` | 输入批次及 SHA-256、环境、代码摘要、模式、模型参数、分段排除计数、每表字节/行数/摘要。`verify` 重读三表核键、顺序、切分与消融覆盖。 |
+
+**集群复跑输入。** P07 默认核入库的覆盖、画像及回测回执。选用 `--replay-dir` 时，从同轮 P08 的 `coverage.json`、`p03-report.json`、`t03.json` 取成功状态、批次和文件摘要，核分片并把三份回执的 SHA-256 绑定到新模型批次。原课程批次和集群复跑批次分别核验。
 
 **盲审。** 仅在 `evaluation` 比较 Top-20 交集、Jaccard、进出榜及每组消融。排名提升 = 结构化排名 − 联合排名；默认从提升 ≥10 位和提升 ≤0 位各抽至多 12 个，取两组可得的相同数量，种子 20261202，每例至多 12 个已排序的证据定位。判读者盲于分组、排名和消融，交回异常、正常或证据不足；前两类须引用定位。正式新增案例还须进入联合 Top-K，且移除判读者所引证据对应的信号组后排名回落。逐组公布有定位、有裁决和证据不足的例数。结论限于具备同期证据的评估段抽样。缺 P06 为 `waiting_for_p06`；已配对但抽样无证据定位为 `awaiting_p06_evidence`，无可配对样本为 `no_qualifying_pairs`。若回填时某组全为证据不足，结论为 `null`、状态 `insufficient_evidence`。抽样未覆盖新入榜者或其引用与消融仍未能归因时，也保留未决结果；已观测到有证据支持且消融回落的入榜案例可单独成立。正式课程全量须由实际判读者完成并署名；样本与模拟回填仅产生 `development_only`。[复跑与交接](README.md#p07-review) · [真实等待状态](reports/p07/p07_review_status.json)
 

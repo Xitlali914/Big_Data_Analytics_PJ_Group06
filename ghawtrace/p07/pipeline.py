@@ -14,7 +14,7 @@ import sklearn
 from ghawtrace.feature_pipeline import file_snapshot, sha256_file
 from ghawtrace.p05.lifecycle_pipeline import publish
 from .cohort import (EVALUATION_START, VALIDATION_START, archive_keys, build_candidates, count_splits,
-                     digest, success, verify_batches)
+                     digest, receipt_paths, success, verify_batches)
 from .model import MAX_SAMPLES, SEED, TREES, attach_fingerprints, fingerprint_contract, rank_candidates
 
 VERSION = 2
@@ -47,8 +47,8 @@ def fingerprint_input(path, provenance):
             "manifest_sha256": sha256_file(path / "manifest.json")}
 
 
-def snapshot(p01, p03, p05, fingerprints):
-    files = [p01 / "manifest.json", p01 / "attempt_index.parquet", p01 / "runs_input.parquet",
+def snapshot(p01, p03, p05, fingerprints, replay_dir):
+    files = [*receipt_paths(replay_dir), p01 / "manifest.json", p01 / "attempt_index.parquet", p01 / "runs_input.parquet",
              p03 / "manifest.json", p03 / "workflow_asof.parquet", p05 / "manifest.json",
              *sorted((p05 / "run_scores").glob("*.parquet"))]
     if fingerprints:
@@ -56,11 +56,13 @@ def snapshot(p01, p03, p05, fingerprints):
     return {p: file_snapshot(p) for p in files}
 
 
-def prepare(p01, p03, p05, output_root, mode="full", fingerprints=None):
+def prepare(p01, p03, p05, output_root, mode="full", fingerprints=None, replay_dir=None):
     if mode not in ('full', 'sample'):
         raise ValueError('Expected mode full or sample')
-    before = snapshot(p01, p03, p05, fingerprints)
-    sources = verify_batches(p01, p03, p05)
+    before = snapshot(p01, p03, p05, fingerprints, replay_dir)
+    sources = verify_batches(p01, p03, p05, replay_dir)
+    if replay_dir is not None:
+        sources["replay_receipts_sha256"] = {p.name: sha256_file(p) for p in receipt_paths(replay_dir)}
     sources["p06"] = fingerprint_input(fingerprints, sources) if fingerprints else None
     config = {"version": VERSION, "mode": mode, "sampling": "run_id % 10 == 0" if mode == "sample" else "all",
               "seed": SEED, "trees": TREES, "max_samples": MAX_SAMPLES,
@@ -90,7 +92,7 @@ def prepare(p01, p03, p05, output_root, mode="full", fingerprints=None):
             file = staging / name
             pq.write_table(pa.Table.from_pylist(rows, schema=schema), file)
             outputs[name] = {"rows": len(rows), "bytes": file.stat().st_size, "sha256": sha256_file(file)}
-        if snapshot(p01, p03, p05, fingerprints) != before:
+        if snapshot(p01, p03, p05, fingerprints, replay_dir) != before:
             raise ValueError("Upstream inputs changed during the P07 build")
         return outputs, {"mode": mode, "experiment": "paired" if fingerprints else "structured_only",
                          "inputs": sources, "config": config, "environment": environment, "code_sha256": code,
@@ -101,7 +103,7 @@ def prepare(p01, p03, p05, output_root, mode="full", fingerprints=None):
                          "models": models, "model_rows_by_split": counts}
 
     target, reused = publish(output_root, batch_id, files, build)
-    if snapshot(p01, p03, p05, fingerprints) != before:
+    if snapshot(p01, p03, p05, fingerprints, replay_dir) != before:
         raise ValueError("Upstream inputs changed while resolving the P07 batch")
     manifest = success(target / "manifest.json")
     if (manifest["inputs"] != sources or manifest["config"] != config or manifest["environment"] != environment or
@@ -117,8 +119,9 @@ def main():
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument("--fingerprints", type=Path)
     parser.add_argument("--mode", choices=("sample", "full"), default="full")
+    parser.add_argument("--replay-dir", type=Path, help="Use the coverage, profile and backtest receipts of this P08 replay")
     args = parser.parse_args()
-    folder, reused = prepare(args.p01, args.p03, args.p05, args.output_root, args.mode, args.fingerprints)
+    folder, reused = prepare(args.p01, args.p03, args.p05, args.output_root, args.mode, args.fingerprints, args.replay_dir)
     print(json.dumps({"batch_dir": str(folder), "reused": reused}))
 
 

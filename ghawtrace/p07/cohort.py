@@ -56,10 +56,21 @@ def success(path):
     return record
 
 
-def verify_batches(p01, p03, p05):
-    coverage = success(REPORTS / "p02/p02_t04_coverage.json")
-    profile_report = REPORTS / "p03/p03_t02_acceptance.json"
-    accepted = success(REPORTS / "p05/p05_t03_acceptance.json")["inputs"]["run_scores"]
+def receipt_paths(replay_dir):
+    if replay_dir is not None:
+        return replay_dir / "coverage.json", replay_dir / "p03-report.json", replay_dir / "t03.json"
+    return (REPORTS / "p02/p02_t04_coverage.json", REPORTS / "p03/p03_t02_acceptance.json",
+            REPORTS / "p05/p05_t03_acceptance.json")
+
+
+def verify_batches(p01, p03, p05, replay_dir=None):
+    coverage_report, profile_report, backtest_report = receipt_paths(replay_dir)
+    coverage = success(coverage_report)
+    backtest = success(backtest_report)
+    if replay_dir is not None and (backtest.get("acceptance_status") != "success" or
+                                   coverage.get("mode") != "full" or any(coverage["issues"].values())):
+        raise ValueError("Expected accepted full replay coverage and backtest receipts")
+    accepted = backtest["inputs"]["run_scores"]
     index, profile, scores = (success(path / "manifest.json") for path in (p01, p03, p05))
     if index["batch_id"] != coverage["p01_batch"] or index["parameters"]["mode"] != "full":
         raise ValueError("Expected the full P01 batch used by the coverage audit")
