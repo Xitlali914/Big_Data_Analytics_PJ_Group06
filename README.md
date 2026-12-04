@@ -6,11 +6,11 @@
 
 ## 当前可用内容
 
-P00–P06 已验收。P01 提供共用样本，P02 核五节点、清洗、分区及日志覆盖。P03 三台 Worker 双跑 11,396 × 106 画像，四表独立对账后发布 HDFS，覆盖 59 个 UTC 周。P04 三台 Worker 聚为 6+1 类。P05 集群评分双跑并与本机 Spark 4 逐键对账，生命周期检测与回放已在开发机全量复现。[P04 聚类](#p04-clustering) · [运行评分](#p05-run-scores) · [生命周期回测](#p05-replay)
+截至 2026-12-04，P00–P07 已验收。P01 交共用样本；P02 核五节点、清洗、分区及日志覆盖；P03 三台 Worker 双跑 11,396 × 106 画像、四表发布 HDFS，覆盖 59 个 UTC 周；P04 得 6 个原型和单次运行组；P05 集群评分与本机 Spark 4 逐键一致，生命周期检测和回放已在开发机全量复现。[P04](#p04-clustering) · [P05 评分](#p05-run-scores) · [回放](#p05-replay)
 
-P06 全量批次含 30,393 个归档 run、49,476 行脱敏证据。P07 已验课程结构化基线。刘陈昱可用该批次复跑正式联合评分并交独立盲审。[P06 全量](#p06-full) · [P07 复跑与盲审](#p07-review)
+P06 在 30,393 个归档 run 中产出 49,476 行脱敏证据。P07 对 15,605 个共同样本重训双模型，评估段 Top-20 重合 6 个。刘陈昱署名证据复核报告，Codex 对 24 例的判读均为证据不足。[P06](#p06-full) · [P07](#p07-ai-review)
 
-P08 已从教师原件双跑基础链路，能从工作流查至 run、归档 attempt 和同批结构化排名。PR #7 已用真实 P06 查证据。双模型排名已有模拟联调，正式排名与两人复核待办。[基础查询](#p08-replay) · [日志与排名](#p08-advanced)
+P08 已从教师原件双跑基础链路，并用同批日志、排名验过四例。黄志成独立复核和刘陈昱复现其 DuckDB 案例后进入 P09。[正式演示与交叉复核](#p08-course-demo)
 
 Git 保存代码、文档，课程群或组内另存原件、批次。
 
@@ -31,8 +31,9 @@ python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 
-P01_INPUT="$PWD/.local/ghawtrace"
+P01_INPUT=${P01_INPUT:-"$PWD/.local/ghawtrace"}
 mkdir -p "$P01_INPUT"
+# 已解包时跳过下面两条 unar 命令。
 unar -q -D -o "$P01_INPUT" GHAWTrace_ref/runs.rar
 unar -q -D -o "$P01_INPUT" GHAWTrace_ref/logs.rar
 
@@ -194,28 +195,7 @@ clusters = spark.read.parquet(batch + "/workflow_clusters")
 print(clusters.count(), clusters.select("repo_id", "workflow_path").distinct().count())  # 均为 11396
 ```
 
-**课程集群复跑。** node1 在仓库根目录打包源文件供执行器导入。两轮读同一 HDFS 画像批次，`spark.locality.wait=0s` 关闭本地性等待；验收程序核实际 Worker 和行数。
-
-```bash
-NN=hdfs://10.176.62.230:9000
-FEATURES="$NN/data/ghawtrace/group06_accept_xrxGyscu/p03-76f186f28bf8fb2208a4b1af2faab4df8011073df778eab7bd3f995dee9063b2"
-WORK=$(mktemp -d)
-BUNDLE="$WORK/p04_bundle.zip"
-OUT="$NN/data/ghawtrace/p04_$(basename "$WORK")"
-python -c "import os,sys,zipfile; z=zipfile.ZipFile(sys.argv[1],'w'); [z.write(os.path.join(r,f)) for r,_,fs in os.walk('ghawtrace') for f in fs if f.endswith('.py')]; z.close()" "$BUNDLE"
-submit_p04() {
-  /opt/spark/bin/spark-submit --master spark://10.176.62.226:7077 --deploy-mode client \
-    --executor-cores 2 --executor-memory 1536m --conf spark.cores.max=12 \
-    --conf spark.locality.wait=0s --conf "spark.hadoop.fs.defaultFS=$NN" \
-    --conf spark.driver.extraJavaOptions=-Duser.timezone=UTC \
-    --conf spark.executor.extraJavaOptions=-Duser.timezone=UTC \
-    --py-files "$BUNDLE,ghawtrace/p03/read_features.py,ghawtrace/p02/clean_runs.py" "$@"
-}
-submit_p04 --conf spark.sql.shuffle.partitions=24 ghawtrace/p04/spark_cluster.py \
-  "$FEATURES" "$OUT/full" --k-values 4,5,6,7,8 --seeds 42,102,202 --selected-k 6 --primary-seed 42 --n-init 5 --partitions 24
-submit_p04 --conf spark.sql.shuffle.partitions=17 ghawtrace/p04/spark_cluster.py \
-  "$FEATURES" "$OUT/repeat" --k-values 6 --seeds 42 --selected-k 6 --primary-seed 42 --n-init 5 --partitions 17
-```
+**课程集群复跑。** 在 node1 打包源码，关闭本地性等待，提交 24 分区的 K=4–8 × 三种子主跑，再以 17 分区、K=6、种子 42 复跑。本机验收需要两轮独立输出。以下链接保留可直接执行的 node1 命令；整链集群复跑也覆盖这两步。[打包及两轮 spark-submit](https://github.com/lcy0121/Big_Data_Analytics_PJ_Group06/blob/cf544ac88a3c42bb375722a6c1af302ec01c9dae/README.md#L197-L218) · [集群编排](ghawtrace/p08/cluster.sh)
 
 **开发机验收。** 自行复跑时，在 node1 用 `hdfs dfs -get` 取两轮 `P04_SUCCESS` 地址，复制到开发机，分别以 `FULL_LOCAL`、`REPEAT_LOCAL` 指向含 `manifest.json` 的目录。开发机也可按课程网回执直接取已验收批次。
 
@@ -411,7 +391,7 @@ export DATA_ROOT="${DATA_ROOT:-$(dirname "$(git rev-parse --path-format=absolute
 P01="${P01:-$DATA_ROOT/p01/full-7ad7075ddaffa6b22dbc62527fef47fd39aec7373769c1ea70be6c2ce1b76ceb}"
 P03="${P03:-$DATA_ROOT/p03/p03-76f186f28bf8fb2208a4b1af2faab4df8011073df778eab7bd3f995dee9063b2}"
 P05="${P05:-$DATA_ROOT/group06-p05-FIx6sUOQ/full}"
-OUT=.local/p07
+OUT="$DATA_ROOT/p07/course-joint"
 mkdir -p "$OUT"
 batch_path() { python -c 'import json,sys; print(json.load(open(sys.argv[1]))["batch_dir"])' "$1"; }
 run_baseline() {
@@ -440,13 +420,28 @@ python -m ghawtrace.p07.verify "$PAIRED" --output "$OUT/paired-verified.json"
 python -m ghawtrace.p07.review prepare --batch-dir "$PAIRED" --evidence-dir "$P06" \
   --output-root "$OUT/reviews" > "$OUT/packet.json"
 REVIEW=$(batch_path "$OUT/packet.json")
+python -m ghawtrace.p07.blind_handoff --review-dir "$REVIEW" --evidence-dir "$P06" --output "$OUT/P07-独立盲审.zip"
 ```
 
-课程全量联合批次的 `prepare` 重接 P06、重训双模型与消融，逐行核三表。抽样均无证据定位时返回 `awaiting_p06_evidence`。若为 `awaiting_blind_review`，协调人留存 `private/key.jsonl` 和带排名的 `manifest.json`，仅交 `blind/` 及抽中案例的脱敏证据。判读者填写 `verdicts.template.jsonl`，按从 1 起的定位序号引用证据。将 `FILLED`、`REVIEWER` 设为回填文件和实际姓名，经本人确认盲判后运行下例。结果按组列证据支持异常、正常上下文、证据不足数，另列新入榜且移除所引信号组后排名回落的受支持案例。任一组无可裁决例为 `insufficient_evidence`。抽样未覆盖入榜变化或归因未决时，新增案例结论可为空。[盲审实现](ghawtrace/p07/review.py) · [模拟边界](reports/p07/p07_fixture_checks.json)
+**可选人工盲审。** `prepare` 重接 P06、重训并核三表。抽样均无定位返回 `awaiting_p06_evidence`；有定位时为 `awaiting_blind_review`。只交屏蔽排名的 ZIP，协调人保留 `private/key.jsonl` 与 manifest。实际判读者用 `verdicts.template.jsonl` 填异常、正常或证据不足，前两类引用从 1 起的定位。收到实名盲判确认后设 `FILLED`、`REVIEWER` 执行下例。任一组均无可裁决案例记 `insufficient_evidence`，入榜与消融归因口径见[技术栈](technology_stack.md#p07-model)及[模拟回执](reports/p07/p07_fixture_checks.json)。
 
 ```sh
 python -m ghawtrace.p07.review finalize --review-dir "$REVIEW" --verdicts "$FILLED" \
   --reviewer "$REVIEWER" --attest-blind-review --output-root "$OUT/verdicts"
+```
+
+<a id="p07-ai-review"></a>
+
+### P07-T03 的 AI 证据复核
+
+刘陈昱署名报告，Codex 依据盲包判读，已知组级统计和一个盲样外案例。`f3d0f4e` 先固定逐例判断，再揭盲。两组各 12 例，上升组 10 例、对照组 4 例有定位。46 条摘录仅见内部重试，24 例均证据不足。另查全部 14 个新入榜 run，共 597 行重试证据，平台一次 attempt，9 个失败、5 个成功；移除内部重试后均回落，13 个退出前 20。真实异常与误报数未知。[冻结判断](reports/p07/p07_t03_codex_blind.json) · [正式模型](reports/p07/p07_course_paired.json) · [逐例复核](reports/p07/p07_t03_evidence_audit.json)
+
+沿用上节变量，从模型、盲包及冻结判断重建署名回执。
+
+```sh
+python -m ghawtrace.p07.evidence_audit --frozen reports/p07/p07_t03_codex_blind.json \
+  --model "$PAIRED" --p06 "$P06" --p01 "$P01" --packet "$REVIEW" --output "$OUT/evidence-audit.json"
+cmp "$OUT/evidence-audit.json" reports/p07/p07_t03_evidence_audit.json
 ```
 
 <a name="p08-replay"></a>
@@ -508,17 +503,13 @@ if [ ! -f "$BASE" ]; then
   python -m ghawtrace.p08.configure --mode full --p01 "$P01" --p03 "$P03" --p04 "$SKLEARN_LOCAL" \
     --scores "$P05" --lifecycle "$T02" --output "$BASE"
 fi
-P07_TREE=${P07_TREE:-"$PWD"}
-if [ -z "${STRUCTURED:-}" ]; then
-  P07_RECEIPT="$P07_TREE/.local/p07/full.json"
-  if [ ! -f "$P07_RECEIPT" ]; then P07_RECEIPT="$PWD/.local/worktrees/p07/.local/p07/full.json"; fi
-  STRUCTURED=$(python -c 'import json,sys; from pathlib import Path; f=Path(sys.argv[1]); print(f.parent/"batches"/Path(json.loads(f.read_text())["batch_dir"]).name)' "$P07_RECEIPT")
-fi
+STRUCTURED=${STRUCTURED:-$(batch_path "$DATA_ROOT/p07/course-joint/full.json")}
+
 python -m ghawtrace.p08.configure --from-config "$BASE" --p07 "$STRUCTURED" --output .local/p08/structured-query.json
 python -m ghawtrace.p08.query --config .local/p08/structured-query.json --run-id 34007523552
 ```
 
-P07 默认用当前仓库，兼容旧工作树的模型。若另有源码检出，设 `P07_TREE`。已有全量基线，设 `STRUCTURED` 为 `run_baseline full` 的批次。课程批次 `p07-1c10316016c73b9e50eb11162eae172b5dc469dc9ff9e0c0bbd052a321d2245f` 中，上例排名 948 / 10,624，联合排名为空。在 P07 联合排名交付前，也可只加 `--p06 "$P06"` 生成查询配置，用 `--run-id 33147073690 --attempt 1` 查到 3 行证据。下例再接入同源联合批次 `PAIRED`。「证据 attempt」显示成员、原始行号、标签与脱敏摘录。CLI 用 `--attempt` 筛选、`--evidence-offset` 从 0 分页。
+沿用 P07 的 `batch_path` 和 `DATA_ROOT`；也可将 `STRUCTURED` 设为已有全量基线目录。课程基线 `p07-1c10316016c73b9e50eb11162eae172b5dc469dc9ff9e0c0bbd052a321d2245f` 的该例排 948 / 10,624，联合列为空。只加 `--p06 "$P06"` 时，查询 `33147073690 --attempt 1` 得 3 行。联合配置可用 `--attempt` 筛选、`--evidence-offset` 从 0 分页，查成员、原始行号、标签与脱敏摘录。
 
 ```bash
 python -m ghawtrace.p08.configure --from-config "$BASE" --p06 "$P06" --p07 "$PAIRED" --output .local/p08/paired-query.json
@@ -526,64 +517,46 @@ python -m ghawtrace.p08.query --config .local/p08/paired-query.json --run-id 340
 python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config .local/p08/paired-query.json
 ```
 
-**复现模拟联调。** 本机配置在 `.local/p08/advanced-checks/verified/{paired,structured}.json`。在仓库根目录激活环境并沿用上述变量。`OTHER` 应指向另一轮成功的全量基础配置（不同 P02 批次），用于实测错批拒绝。用课程候选、归档索引及模拟指纹与文本测试。页面标「模拟指纹联调」，示例 run 在模拟评估段 13 条中结构化第 1、联合第 2。[七种日志状态与排名回执](reports/p08/p08_t02_advanced_checks.json)
+**模拟回归。** 在仓库根设 `P07_TREE="$PWD"`，沿用上节 `BASE` 与 `STRUCTURED`。七类日志状态、结构化/联合排名和错批拒绝可用课程候选与模拟指纹复跑。模拟 run `34007523552` 在 13 个评估 run 中由第 1 至第 2。[模拟环境变量与完整命令](https://github.com/lcy0121/Big_Data_Analytics_PJ_Group06/blob/cf544ac88a3c42bb375722a6c1af302ec01c9dae/README.md#L529-L547) · [七例回执](reports/p08/p08_t02_advanced_checks.json)
+
+<a id="p08-course-demo"></a>
+
+### P08 正式课程演示与两人复核
+
+开发机激活 P08 环境。现有课程配置可直接打开；从头复跑时，`BASE_RUN` 指向有 `query.json/checked.json/replay.json` 的已验全量集群目录，`RAW` 指向含 `runs/`、`logs/` 的解包根，`DEST` 是两者之外尚不存在的新目录。进阶续跑默认用当前检出的 P06/P07，也可用 `--p06-code`、`--p07-code` 指定对应检出。
 
 ```bash
-OTHER=${OTHER:-.local/p08/basic/query.json}
-OUT=$(mktemp -d "$PWD/.local/p08-demo.XXXXXXXX")
-PY=$(python -c 'import sys; print(sys.executable)')
-base_path() { "$PY" -c 'import json,sys; from pathlib import Path; f=Path(sys.argv[1]); print((f.parent/json.loads(f.read_text())[sys.argv[2]]).resolve())' "$BASE" "$1"; }
-P01=$(base_path p01)
-P03=$(base_path p03)
-SCORES=$(base_path scores)
-"$PY" -m ghawtrace.p08.fixture_demo --config "$BASE" --baseline "$STRUCTURED" --output "$OUT/fixture"
-(cd "$P07_TREE" && "$PY" -m ghawtrace.p07.pipeline --mode full --p01 "$P01" --p03 "$P03" --p05 "$SCORES" \
-  --fingerprints "$OUT/fixture" --output-root "$OUT/models") > "$OUT/model.json"
-PAIRED=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["batch_dir"])' "$OUT/model.json")
-"$PY" -m ghawtrace.p08.configure --from-config "$BASE" --p06 "$OUT/fixture" --p07 "$PAIRED" --output "$OUT/paired.json"
-"$PY" -m ghawtrace.p08.configure --from-config "$BASE" --p07 "$STRUCTURED" --output "$OUT/structured.json"
-"$PY" -m tests.test_p08_advanced_demo --paired "$OUT/paired.json" --structured "$OUT/structured.json" \
-  --other "$OTHER" --output "$OUT/checked.json"
+python -m streamlit run ghawtrace/p08/app.py --server.address 127.0.0.1 -- --config .local/p08/course-final/query.json
 ```
 
-**P08-T03 交叉复核。** 黄志成在自己环境用同轮全量输出核[三例复核单](history.md#p08-personal)，记批次、日期、预期与实测差异，另交 T01 独立复算一例，列 SQL 或命令、分母、结果与局限。刘陈昱按原命令复现，分别记名。
+```bash
+python -m ghawtrace.p08.replay_advanced --base-config "$BASE_RUN/query.json" --input-root "$RAW" --output "$DEST"
+python -m ghawtrace.p08.query --config "$DEST/query.json" --run-id 33615349231 --attempt 1 --evidence-limit 1
+python -m ghawtrace.p08.query --config "$DEST/query.json" --run-id 29189310525 --run-id 16963156550 --run-id 17621116514
+```
+
+| run ID | 同批演示预期 |
+|---|---|
+| 33615349231 | 评估段 5,622 个 run，结构化第 797、联合第 5。attempt 1 的 149 行证据中，首条在 `4_agent.txt` 第 1748 行；工作流无区间告警。 |
+| 29189310525 | 4 个归档 attempt，耗时主导评分约 0.99808。有效日志未命中指纹；训练段排名 42 → 38。 |
+| 16963156550 | 已跳过，无评分、无归档，该工作流仍有 1 个区间告警。 |
+| 17621116514 | 单次运行原型，历史支持不足，无告警、无归档。 |
+
+黄志成在本人环境核四例、Worker、分区和 HDFS，记录批次、日期、预期、实测与差异，另交一项 DuckDB 的 SQL、分母、结果及局限。刘陈昱按原命令复现并记名。可用日志占全部 run 约 0.388%。[集群续跑](reports/p08/p08_t01_course_advanced.json) · [演示回执](reports/p08/p08_course_demo.json)
+
+`REF` 为固定 P03/P05/P06/P07 的参考配置，本机为 `.local/p08/course-query/query.json`。下例比两轮六张表，跑 CLI、Streamlit AppTest，核四例及错批拒绝。
 
 ```bash
-python -m ghawtrace.p08.query --config "$P08_RUN/query.json" \
-  --run-id 29189310525 --run-id 16963156550 --run-id 17621116514
+python -m tests.check_p08_course_demo --reference "$REF" --replay "$DEST/query.json" --output "$DEST/demo-check.json"
 ```
 
 ### 教师脚本双分片抽查（可选）
 
-macOS/Linux 需 `pyarrow`、`pandas`、`unar`、教师脚本与 `runs.rar`。
-
-```sh
-export PJ_SAMPLE_DIR="$(mktemp -d)"
-unar -q -D -o "$PJ_SAMPLE_DIR" GHAWTrace_ref/runs.rar \
-  runs/part-00000.parquet runs/part-00001.parquet
-python3 - <<'PY'
-import os
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path("GHAWTrace_ref").resolve()))
-import read_runs
-
-read_runs.RUNS_DIR = str(Path(os.environ["PJ_SAMPLE_DIR"]) / "runs")
-columns = ["run_id", "event", "conclusion", "created_at", "run_attempts"]
-shard_sizes = [len(frame) for frame in read_runs.iter_shards(columns)]
-assert shard_sizes == [25_000, 25_000], shard_sizes
-print(f"{len(shard_sizes)} 个分片，共 {sum(shard_sizes):,} 行")
-PY
-```
-
-预期 `2 个分片，共 50,000 行`。全量抽查将 `RUNS_DIR` 指向 165 片目录，安装 `duckdb`，`read_runs.query("SELECT count(*) AS n FROM runs")` 应得 4,112,526。
+macOS/Linux 用 `unar` 解前两片，教师脚本 `iter_shards` 投影 run ID、触发、结论、创建时间、尝试数；pandas 应得 2 × 25,000 行。安装 DuckDB，将 `RUNS_DIR` 指向 165 片，`read_runs.query("SELECT count(*) AS n FROM runs")` 应得 4,112,526。[双分片完整命令](https://github.com/lcy0121/Big_Data_Analytics_PJ_Group06/blob/cf544ac88a3c42bb375722a6c1af302ec01c9dae/README.md#L556-L580)
 
 ## 系统设计与开发顺序
 
-万明浩主责 P02 集群清洗与分区实验，黄志成 P03 画像，季雨昊 P04 聚类原型，龙启波 P05 生命周期与回测，张锦稷 P06 日志指纹与脱敏行。刘陈昱负责日志覆盖、运行评分、P07 双模型对照，协作画像集群复算。UTC 创建期 2025-08-14 至 2026-09-21，评分更新时间截至 2026-10-17。[全组分工](plan.md) · [课程索引](technology_stack.md#课程资料与查阅路径)
-
-P08 由刘陈昱集成、维护查询并演示。黄志成独立核集群与页面、复跑三例，刘陈昱复现黄志成的一项独立复算。[分工](plan.md#p08-team) · [三例](history.md#p08-personal) · [Git 规则](AGENTS.md)
+运行创建范围 2025-08-14 至 2026-09-21 UTC，评分更新时间截至 2026-10-17。各阶段主责、个人展示证据和 P08 两人交接见[分工表](plan.md)、[正式复核单](#p08-course-demo)、[课程索引](technology_stack.md#课程资料与查阅路径)及[Git 规则](AGENTS.md)。
 
 ## 课程交付
 

@@ -1,6 +1,6 @@
 # 第三方软件与材料声明
 
-Python 3 直接锁 PyArrow、NumPy、scikit-learn，P08 另锁 DuckDB、Streamlit、Plotly.py。完整许可见发行包。[基础](requirements.txt) · [P08](requirements-p08.txt)
+直接锁定见[基础三包](requirements.txt)与[P08 演示三包](requirements-p08.txt)。完整许可随发行包。
 
 ## 数据集、论文与课程材料
 
@@ -8,7 +8,7 @@ Python 3 直接锁 PyArrow、NumPy、scikit-learn，P08 另锁 DuckDB、Streamli
 
 文档、报告、PPT 按原顺序引 Jasem Khelifi、Hao Li、Ali Ouni、Mohammed Sayagh、Mohamed Aymen Saied，*GH-AWTrace: A Large-Scale Dataset of GitHub Agentic Workflow Execution Logs*（2026，arXiv:2611.06866v1）。交代采集方法、限制，复用图表或长段另核来源。[论文 v1](https://arxiv.org/abs/2611.06866v1)
 
-教师抽样与字段示例 `GHAWTrace_ref/read_runs.py` 未标独立版本、作者或许可。提交或公开衍生代码须注明来源，遵循课堂范围。项目课件 `大数据分析技术项目-2026版.pptx` 用于核选题与考核，未见单独许可。课程渠道的 PPT/PPTX按原文件名与页码引用。[课程索引](technology_stack.md#课程资料与查阅路径)
+`GHAWTrace_ref/read_runs.py` 为教师抽样及字段示例，未标独立版本、作者、许可；提交或公开衍生代码须注明来源并遵循课堂范围。选题与考核课件 `大数据分析技术项目-2026版.pptx` 未见独立许可；课程 PPT/PPTX 引用原名、页码。[索引](technology_stack.md#课程资料与查阅路径)
 
 ## 分析、实验与演示
 
@@ -20,10 +20,10 @@ Python 3 直接锁 PyArrow、NumPy、scikit-learn，P08 另锁 DuckDB、Streamli
 | SQLite / sqlite3 | 3.53.1，P02-T04 磁盘对账 run/attempt | [核心公有领域](https://sqlite.org/copyright.html) |
 | pandas | 教师示例 2.2.3，P08 表格由 Streamlit 引入 3.0.6 | [BSD-3-Clause](https://github.com/pandas-dev/pandas/blob/main/LICENSE) |
 | DuckDB Python | 教师 SQL 接口，P08 用 2.0.1 独立复算、查询本地 Parquet | [Python 绑定 MIT](https://github.com/duckdb/duckdb-python/blob/main/LICENSE) · [核心 MIT](https://github.com/duckdb/duckdb/blob/main/LICENSE) |
-| scikit-learn | 1.6.1。P04 对照聚类、轮廓系数、跨种子/引擎 ARI；复核环境 SciPy 1.15.1、joblib 1.6.0、threadpoolctl 3.8.0 均为 BSD-3-Clause。P07 用 Isolation Forest 跑课程结构化基线与模拟指纹联合实验 | [BSD-3-Clause](https://github.com/scikit-learn/scikit-learn/blob/main/COPYING) |
+| scikit-learn | 1.6.1。P04 对照聚类、轮廓系数、跨种子/引擎 ARI；复核环境 SciPy 1.15.1、joblib 1.6.0、threadpoolctl 3.8.0 均为 BSD-3-Clause。P07 Isolation Forest 用于课程基线、正式双模型及模拟消融 | [BSD-3-Clause](https://github.com/scikit-learn/scikit-learn/blob/main/COPYING) |
 | Streamlit / Plotly.py | 1.68.0 / 7.2.0。P08 展示工作流原型、run、周区间时间线、归档索引、脱敏行和模型排名 | [Streamlit Apache-2.0](https://github.com/streamlit/streamlit/blob/develop/LICENSE) · [Plotly.py MIT](https://github.com/plotly/plotly.py/blob/main/LICENSE.txt) |
 
-**P08 传递依赖**（macOS arm64 / CPython 3.12.14）。Plotly.py 引入 narwhals、packaging；Streamlit 引入表格、图表及 HTTP 组件。此环境的 scikit-learn 用 SciPy 1.16.3，joblib 引入 cloudpickle。用 `python -c "from importlib.metadata import metadata; print(metadata('streamlit'))"` 查版本、依赖与源码地址，可替换包名。
+**P08 传递依赖**（macOS arm64 / CPython 3.12.14）。Plotly.py 引入 narwhals、packaging，Streamlit 引入表格、图表、HTTP 组件；scikit-learn 用 SciPy 1.16.3。joblib 内含 cloudpickle 实现。用 `python -c "from importlib.metadata import metadata; print(metadata('streamlit'))"` 查包元数据。
 
 | 发行包许可 | P08 环境中的传递依赖（上表另列 pandas） |
 |---|---|
@@ -50,4 +50,4 @@ Parquet 按 Spark、PyArrow、DuckDB 实现列示。团队特征、模型及文�
 
 ## 锁定、更新与提交
 
-依赖变动登记用途、名称、版本、来源、实测环境及直接/传递关系。复用代码、示例或资产记作者、地址、修订、改动、许可。P09 核包及环境，保留版权、LICENSE、NOTICE、外部工具来源，在[历史](history.md)记日期与版本。分类、版本记录参考刘陈昱的[第三方声明](https://github.com/lcy0121/dsh-plugin-compat-check/blob/main/THIRD_PARTY_NOTICES.md)。
+变更依赖记名称、用途、版本、来源、实测环境、直接/传递关系。复用材料记作者、地址、修订、改动与许可。P09 核包及环境，保留版权、LICENSE、NOTICE 与工具来源，在[历史](history.md)记日期、版本。分类参考[刘陈昱的第三方声明](https://github.com/lcy0121/dsh-plugin-compat-check/blob/main/THIRD_PARTY_NOTICES.md)。
