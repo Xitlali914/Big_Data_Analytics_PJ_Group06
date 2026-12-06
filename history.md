@@ -493,8 +493,19 @@ Codex 核 P07 `c37a386` 与 [P08 演示](reports/p08/p08_course_demo.json) 的�
 | HDFS 读回 | 四列 UTC timestamp，`score_at_utc` 极值 2026-10-17 04:33:42 | 一致 |
 | DuckDB 复算 | MAD/重试/综合评分逐行与 Worker/状态/原因分组零差异 | 一致 |
 
-四例复核（`query.py --config .local/p08-hzc-adv/query.json`）：`33615349231` 结构化 797→联合 5（升 792），149 行证据首条 `4_agent.txt` 第 1748 行；`29189310525` 4 归档 attempt、无指纹命中、训练段 42→38；`16963156550` 跳过无评分无归档、1 个区间告警；`17621116514` 单次运行原型 −1、历史不足、无告警。均与[课程演示回执](reports/p08/p08_course_demo.json)逐值一致。
+四例复核以本机 CLI 完成（未在 Streamlit 页面重复验证 attempt 切换/无归档/无告警，页面端由刘陈昱侧以 AppTest 复核），实际命令：
 
-**DuckDB 独立复算案例（P08-T03）。** 目标 run `29189310525`：评分 0.99808，`scored_runs` 分母 1,655,639，`score <= 该分` 计数 1,631,387，降序第 24,253 名、百分位 98.535%；该工作流 run 数 1,102、归档 135、所属原型簇 4（规模 1,183）。SQL 见 `.local` 导出，与本机 DuckDB 2.0.1 复核一致。局限：该案例基于 P02–P05 基础层，P06 脱敏行与 P07 联合排名在本机进阶复现中另核（P06 三表与回执逐字节一致；P07 候选表逐字节一致，联合排名/消融表行数与字节数一致、SHA 因本机重训批次号不同而异，四例排名与分数逐值一致）。
+```
+python -m ghawtrace.p08.query --config .local/p08-hzc-adv/query.json \
+  --run-id 33615349231 --run-id 29189310525 --run-id 16963156550 --run-id 17621116514 --evidence-limit 1
+python -m ghawtrace.p08.query --config .local/p08-hzc-adv/query.json \
+  --run-id 33615349231 --attempt 1 --evidence-limit 1
+```
+
+结果：`33615349231` 结构化 797→联合 5（升 792），149 行证据首条 `4_agent.txt` 第 1748 行（`--attempt 1 --evidence-limit 1` 单独核验）；`29189310525` 4 归档 attempt、无指纹命中、训练段 42→38；`16963156550` 跳过无评分无归档、1 个区间告警；`17621116514` 单次运行原型 −1、历史不足、无告警。均与[课程演示回执](reports/p08/p08_course_demo.json)逐值一致。
+
+**DuckDB 独立复算案例（P08-T03）。** 可运行 SQL 见 [p08_t03_duckdb_case.sql](reports/p08/p08_t03_duckdb_case.sql)，运行命令 `duckdb < reports/p08/p08_t03_duckdb_case.sql`（先按机器改 `data_root`）。目标 run `29189310525`：评分 0.9980805075747837，`scored_runs` 分母 1,655,639，`score <= 该分` 计数 1,631,387，降序第 24,253 名、百分位 98.53519%；该工作流 run 数 1,102，有归档的唯一 run 135（单位是唯一 run）、归档 attempt 142（单位是 attempt），所属原型簇 4（规模 1,183）。局限：该案例基于 P02–P05 基础层；P06 脱敏行与 P07 联合排名在本机进阶复现中另核。
+
+P07 两表差异：候选表逐字节一致（SHA `a6f69f12c434dd0b6b84c4f671107eb87bed22930fb977459af4843db9351a92`）。联合排名表（15,605 行 / 619,745 字节）：本机 SHA `4f4f8ec2213aa6e0aca041b4190178184b7de0936cdc46b2a4383c68fa607047`，参考 SHA `a6a20d05e452831d1cfdda479261ba9f02396d1aa379866c76aeabdc652d5e85`。消融表（22,488 行 / 333,596 字节）：本机 SHA `e97e06573b8fbfbc720e9562c48cbb7c1823f50a8fa11e28d4e7e66f9215ca5b`，参考 SHA `317f4cb1da2cc562d33ab9e3ddf3b79d7ab6277716de03bb5f8a7be05af093bf`。差异不在批次号（批次号仅用于目录与 manifest，未写入表内容；仓库两个不同批次的两表 SHA 相同）。结构化模型逐字节一致、四例排名与分数逐值一致，故差异集中在联合 IsolationForest 的 `joint_score`/`joint_rank` 与 `ablated_score`/`ablated_rank`，疑为 Windows 与 macOS 的浮点数值差异；差异行数与最大数值差待与参考产物逐行比对确认（参考产物在刘陈昱侧），记为待核。
 
 本轮独立复核通过；刘陈昱待按原命令复现上述 DuckDB 案例并登记，P08 即可验收。
